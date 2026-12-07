@@ -123,6 +123,62 @@ export default defineConfig(({ mode }) => {
               return;
             }
 
+            if (req.url?.startsWith('/api/batthak')) {
+              let body = '';
+              req.on('data', (chunk) => {
+                body += chunk;
+              });
+              req.on('end', async () => {
+                try {
+                  const url = new URL(req.url!, `http://${req.headers.host}`);
+                  const query: Record<string, string> = {};
+                  url.searchParams.forEach((v, k) => {
+                    query[k] = v;
+                  });
+                  const module = await server.ssrLoadModule('./api/batthak.ts');
+                  const handler = module.default;
+                  const parsedBody = body ? JSON.parse(body) : {};
+
+                  const vercelReq = {
+                    method: req.method,
+                    headers: req.headers,
+                    socket: req.socket,
+                    body: parsedBody,
+                    query,
+                  } as any;
+
+                  const vercelRes = {
+                    status(code: number) {
+                      res.statusCode = code;
+                      return this;
+                    },
+                    json(data: any) {
+                      res.setHeader('Content-Type', 'application/json');
+                      res.end(JSON.stringify(data));
+                      return this;
+                    },
+                    setHeader(name: string, value: any) {
+                      res.setHeader(name, value);
+                      return this;
+                    },
+                  } as any;
+
+                  await handler(vercelReq, vercelRes);
+                } catch (err) {
+                  res.statusCode = 500;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(
+                    JSON.stringify({
+                      success: false,
+                      error: 'Failed to execute local batthak handler',
+                      details: err instanceof Error ? err.message : String(err),
+                    })
+                  );
+                }
+              });
+              return;
+            }
+
             next();
           });
         },

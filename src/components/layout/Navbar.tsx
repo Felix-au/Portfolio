@@ -22,6 +22,14 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     const sectionIds = ['intro', 'projects', 'credentials', 'experience', 'contact', 'resume'];
     const handleScroll = () => {
+      if (window.location.pathname === '/3d') {
+        setActiveHash('/3d');
+        return;
+      }
+      if (window.location.pathname === '/batthak' || window.location.pathname.startsWith('/batthak/')) {
+        setActiveHash('/batthak');
+        return;
+      }
       const triggerLine = window.innerHeight / 3;
       for (const id of sectionIds) {
         const el = document.getElementById(id);
@@ -48,6 +56,29 @@ export const Navbar: React.FC = () => {
   const handleNavClick = (href: string) => {
     setActiveHash(href);
     setMenuOpen(false);
+    if (href === '/3d' || href === '#3d') {
+      window.history.pushState(null, '', '/3d');
+      window.dispatchEvent(new Event('popstate'));
+      return;
+    }
+
+    if (
+      window.location.pathname === '/3d' ||
+      window.location.pathname === '/batthak' ||
+      window.location.pathname.startsWith('/batthak/')
+    ) {
+      window.history.pushState(null, '', '/' + href);
+      window.dispatchEvent(new Event('popstate'));
+      setTimeout(() => {
+        const id = href.replace('#', '');
+        const element = document.getElementById(id);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 150);
+      return;
+    }
+
     const id = href.replace('#', '');
     const element = document.getElementById(id);
     if (element) {

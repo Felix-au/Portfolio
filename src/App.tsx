@@ -13,11 +13,38 @@ import {
   ContactSection,
 } from './components/sections/PlaceholderSections';
 import { ExperienceSection } from './components/sections/ExperienceSection';
+import { ModelViewerPage3D } from './pages/ModelViewerPage3D';
+import { BatthakPage } from './pages/BatthakPage';
 
 export const App: React.FC = () => {
   const { theme } = useTheme();
-  const [loading, setLoading] = useState(true);
-  const [showBg, setShowBg] = useState(false);
+  const isInitialBatthak =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/batthak' ||
+      window.location.pathname.startsWith('/batthak/') ||
+      window.location.hash === '#batthak');
+  const [loading, setLoading] = useState(!isInitialBatthak);
+  const [showBg, setShowBg] = useState(isInitialBatthak);
+  const [is3DMode, setIs3DMode] = useState(false);
+  const [isBatthakMode, setIsBatthakMode] = useState(isInitialBatthak);
+
+  useEffect(() => {
+    const checkRoutes = () => {
+      const path = window.location.pathname;
+      const hash = window.location.hash;
+      setIs3DMode(path === '/3d' || path.startsWith('/3d') || hash === '#3d');
+      setIsBatthakMode(path === '/batthak' || path.startsWith('/batthak/') || hash === '#batthak');
+    };
+
+    checkRoutes();
+    window.addEventListener('popstate', checkRoutes);
+    window.addEventListener('hashchange', checkRoutes);
+
+    return () => {
+      window.removeEventListener('popstate', checkRoutes);
+      window.removeEventListener('hashchange', checkRoutes);
+    };
+  }, []);
 
   useEffect(() => {
     if (!loading) {
@@ -51,16 +78,22 @@ export const App: React.FC = () => {
         {/* 3D WebGL Displacement Sphere Background ("flower") */}
         <DisplacementSphere isVisible={showBg} />
 
-        {/* Hero Section & Page Sections */}
+        {/* Hero Section & Page Sections OR 3D Model Inspector OR Batthak Studio */}
         {showBg && (
-          <>
-            <HeroIntro />
-            <ProjectsSection />
-            <SkillsSection />
-            <ExperienceSection />
-            <ContactSection />
-            <ResumeSection />
-          </>
+          isBatthakMode ? (
+            <BatthakPage />
+          ) : is3DMode ? (
+            <ModelViewerPage3D />
+          ) : (
+            <>
+              <HeroIntro />
+              <ProjectsSection />
+              <SkillsSection />
+              <ExperienceSection />
+              <ContactSection />
+              <ResumeSection />
+            </>
+          )
         )}
       </div>
     </>
