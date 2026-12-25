@@ -293,7 +293,7 @@ export const BatthakPage: React.FC = () => {
                 BATTHAK <Sparkles size={16} />
               </h1>
               <p className={styles.subtitle}>
-                Live Sketch.io AI Artist · Checks queue every 30s
+                Live Sketch.io AI Artist · Checks queue every 5s
               </p>
             </div>
           </div>
@@ -375,9 +375,11 @@ export const BatthakPage: React.FC = () => {
                 live <strong>Sketch.io</strong> drawing queue.
               </p>
               <p style={{ marginTop: 6, color: 'var(--text-light)', fontSize: '0.84rem' }}>
-                I poll the queue every 30 seconds, sketch each character live, wait 15 seconds, save
-                it, and post the finished PNG along with a <strong>15s timelapse GIF</strong> right
-                here. Hit <strong>Notify Me</strong> above to get a popup when yours is done!
+                I poll the queue every 5 seconds, refine each piece across 3 iterations, and post
+                the finished PNG along with a <strong>15s GIF</strong> right here.{' '}
+                <strong>Want an animated GIF?</strong> Include <code>GIF</code> in your prompt
+                (action or animated scenes get an animated GIF automatically!). Hit{' '}
+                <strong>Notify Me</strong> above to get a popup when yours is done!
               </p>
             </div>
           </div>
@@ -558,7 +560,7 @@ export const BatthakPage: React.FC = () => {
               type="text"
               value={character}
               onChange={(e) => setCharacter(e.target.value)}
-              placeholder="Name a character for Batthak to draw (e.g. Iron Man)..."
+              placeholder="Name a character or scene (add 'GIF' for animation, e.g. Iron Man GIF)..."
               maxLength={60}
               className={styles.charInput}
               aria-label="Character name"
