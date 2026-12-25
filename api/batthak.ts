@@ -13,6 +13,9 @@ export interface BatthakJob {
   startedAt?: number;
   completedAt?: number;
   imageUrl?: string;
+  video60Url?: string;
+  gif30Url?: string;
+  gif15Url?: string;
   note?: string;
 }
 
@@ -65,6 +68,9 @@ function sanitizeJobForPublic(job: BatthakJob, viewerClientId: string) {
     startedAt: job.startedAt,
     completedAt: job.completedAt,
     imageUrl: job.imageUrl,
+    video60Url: job.video60Url,
+    gif30Url: job.gif30Url,
+    gif15Url: job.gif15Url,
     note: job.note,
     isMine: Boolean(viewerClientId && job.clientId === viewerClientId),
   };
@@ -220,7 +226,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (action === 'complete') {
-        const { jobId, imageBase64, note, status } = req.body || {};
+        const { jobId, imageBase64, video60Url, gif30Url, gif15Url, note, status } = req.body || {};
         if (!jobId || typeof jobId !== 'string') {
           return res.status(400).json({ success: false, error: 'Missing jobId' });
         }
@@ -233,6 +239,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const cleanB64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
           await redis.set(`${IMG_KEY_PREFIX}${job.id}`, cleanB64, { ex: 60 * 60 * 24 * 14 });
           job.imageUrl = `/api/batthak?action=image&id=${encodeURIComponent(job.id)}`;
+        }
+
+        if (typeof video60Url === 'string' && video60Url.startsWith('https://')) {
+          job.video60Url = video60Url.trim();
+        }
+        if (typeof gif30Url === 'string' && gif30Url.startsWith('https://')) {
+          job.gif30Url = gif30Url.trim();
+        }
+        if (typeof gif15Url === 'string' && gif15Url.startsWith('https://')) {
+          job.gif15Url = gif15Url.trim();
         }
 
         job.status = status === 'failed' ? 'failed' : 'done';

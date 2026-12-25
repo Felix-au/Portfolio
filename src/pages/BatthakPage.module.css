@@ -257,14 +257,54 @@
   background: rgba(0, 0, 0, 0.25);
 }
 
-.artworkImg {
+.mediaTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(140, 160, 190, 0.14);
+  background: rgba(140, 160, 190, 0.06);
+  flex-wrap: wrap;
+}
+
+.mediaTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 160, 190, 0.2);
+  background: transparent;
+  color: var(--text-light);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mediaTab:hover {
+  color: var(--text-color);
+  border-color: var(--accent);
+}
+
+.mediaTabActive {
+  background: rgba(0, 229, 255, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.artworkImg,
+.artworkVideo {
   display: block;
   width: 100%;
-  max-width: 440px;
-  max-height: 340px;
+  max-width: 480px;
+  max-height: 360px;
   object-fit: contain;
-  cursor: zoom-in;
   background: #141820;
+}
+
+.artworkImg {
+  cursor: zoom-in;
 }
 
 .artworkFooter {
@@ -275,20 +315,47 @@
   padding: 10px 12px;
   font-size: 0.8rem;
   border-top: 1px solid rgba(140, 160, 190, 0.14);
+  flex-wrap: wrap;
+}
+
+.downloadGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .downloadBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
+  gap: 5px;
+  padding: 5px 10px;
   border-radius: 8px;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   text-decoration: none;
   color: #081018;
   background: var(--accent);
   transition: opacity 0.2s ease;
+}
+
+.downloadBtnSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text-color);
+  background: rgba(140, 160, 190, 0.16);
+  border: 1px solid rgba(140, 160, 190, 0.24);
+  transition: border-color 0.2s ease;
+}
+
+.downloadBtnSecondary:hover {
+  border-color: var(--accent);
 }
 
 .downloadBtn:hover {
