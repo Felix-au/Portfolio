@@ -11,15 +11,13 @@ interface PublicJob {
   startedAt?: number;
   completedAt?: number;
   imageUrl?: string;
-  video60Url?: string;
-  gif30Url?: string;
   gif15Url?: string;
   note?: string;
   isMine?: boolean;
   position?: number;
 }
 
-type MediaTab = 'png' | 'video60' | 'gif30' | 'gif15';
+type MediaTab = 'png' | 'gif15';
 
 interface BatthakApiResponse {
   success: boolean;
@@ -378,9 +376,8 @@ export const BatthakPage: React.FC = () => {
               </p>
               <p style={{ marginTop: 6, color: 'var(--text-light)', fontSize: '0.84rem' }}>
                 I poll the queue every 30 seconds, sketch each character live, wait 15 seconds, save
-                it, and post the finished PNG along with a <strong>1-minute timelapse video</strong>,{' '}
-                <strong>30s GIF</strong>, and <strong>15s GIF</strong> right here. Hit{' '}
-                <strong>Notify Me</strong> above to get a popup when yours is done!
+                it, and post the finished PNG along with a <strong>15s timelapse GIF</strong> right
+                here. Hit <strong>Notify Me</strong> above to get a popup when yours is done!
               </p>
             </div>
           </div>
@@ -431,7 +428,7 @@ export const BatthakPage: React.FC = () => {
 
           {/* Completed Drawings Feed */}
           {data?.completed.map((job) => {
-            const hasVideoOrGifs = Boolean(job.video60Url || job.gif30Url || job.gif15Url);
+            const hasGif = Boolean(job.gif15Url);
             const selectedTab: MediaTab = activeMediaTab[job.id] || 'png';
             const slug = job.character.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -450,9 +447,9 @@ export const BatthakPage: React.FC = () => {
                     Here&apos;s <strong>{job.character}</strong>!
                     {job.note ? ` — ${job.note}` : ''}
                   </p>
-                  {(job.imageUrl || hasVideoOrGifs) && (
+                  {(job.imageUrl || hasGif) && (
                     <div className={styles.artworkCard}>
-                      {hasVideoOrGifs && (
+                      {hasGif && (
                         <div className={styles.mediaTabs} role="tablist" aria-label="Media formats">
                           {job.imageUrl && (
                             <button
@@ -465,28 +462,6 @@ export const BatthakPage: React.FC = () => {
                               <ImageIcon size={12} /> Final PNG
                             </button>
                           )}
-                          {job.video60Url && (
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected={selectedTab === 'video60'}
-                              className={`${styles.mediaTab} ${selectedTab === 'video60' ? styles.mediaTabActive : ''}`}
-                              onClick={() => setActiveMediaTab((prev) => ({ ...prev, [job.id]: 'video60' }))}
-                            >
-                              <Film size={12} /> 1m Timelapse
-                            </button>
-                          )}
-                          {job.gif30Url && (
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected={selectedTab === 'gif30'}
-                              className={`${styles.mediaTab} ${selectedTab === 'gif30' ? styles.mediaTabActive : ''}`}
-                              onClick={() => setActiveMediaTab((prev) => ({ ...prev, [job.id]: 'gif30' }))}
-                            >
-                              30s GIF
-                            </button>
-                          )}
                           {job.gif15Url && (
                             <button
                               type="button"
@@ -495,7 +470,7 @@ export const BatthakPage: React.FC = () => {
                               className={`${styles.mediaTab} ${selectedTab === 'gif15' ? styles.mediaTabActive : ''}`}
                               onClick={() => setActiveMediaTab((prev) => ({ ...prev, [job.id]: 'gif15' }))}
                             >
-                              15s GIF
+                              <Film size={12} /> 15s GIF
                             </button>
                           )}
                         </div>
@@ -508,25 +483,6 @@ export const BatthakPage: React.FC = () => {
                           className={styles.artworkImg}
                           loading="lazy"
                           onClick={() => setLightboxJob(job)}
-                        />
-                      )}
-                      {selectedTab === 'video60' && job.video60Url && (
-                        <video
-                          src={job.video60Url}
-                          controls
-                          loop
-                          playsInline
-                          preload="metadata"
-                          poster={job.imageUrl}
-                          className={styles.artworkVideo}
-                        />
-                      )}
-                      {selectedTab === 'gif30' && job.gif30Url && (
-                        <img
-                          src={job.gif30Url}
-                          alt={`30-second timelapse GIF of ${job.character}`}
-                          className={styles.artworkImg}
-                          loading="lazy"
                         />
                       )}
                       {selectedTab === 'gif15' && job.gif15Url && (
@@ -550,28 +506,6 @@ export const BatthakPage: React.FC = () => {
                               className={styles.downloadBtn}
                             >
                               <Download size={12} /> PNG
-                            </a>
-                          )}
-                          {job.video60Url && (
-                            <a
-                              href={job.video60Url}
-                              download={`batthak-${slug}-60s.mp4`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={styles.downloadBtnSecondary}
-                            >
-                              <Download size={12} /> 1m MP4
-                            </a>
-                          )}
-                          {job.gif30Url && (
-                            <a
-                              href={job.gif30Url}
-                              download={`batthak-${slug}-30s.gif`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={styles.downloadBtnSecondary}
-                            >
-                              <Download size={12} /> 30s GIF
                             </a>
                           )}
                           {job.gif15Url && (
