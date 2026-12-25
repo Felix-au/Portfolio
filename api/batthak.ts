@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { get, put } from '@vercel/blob';
+import { Redis } from '@upstash/redis';
 import crypto from 'node:crypto';
 
 export interface BatthakJob {
@@ -22,19 +22,23 @@ interface BatthakState {
   updatedAt: number;
 }
 
-const STATE_PATH = 'batthak/state.json';
+const STATE_KEY = 'batthak:state';
+const IMG_KEY_PREFIX = 'batthak:img:';
 const MAX_ACTIVE_QUEUE = 15;
 const MAX_COMPLETED_HISTORY = 30;
 const MAX_CHARACTER_LEN = 60;
 const MAX_REQUESTER_LEN = 24;
 const WORKER_ONLINE_WINDOW_MS = 90_000;
 
-// Basic SFW guardrail blocklist (word-boundary matches)
 const BLOCKED_PATTERNS: RegExp[] = [
   /\b(porn|porno|hentai|nsfw|nude|naked|boobs|tits|penis|dick|cock|pussy|vagina|cum|sex|sexy|erotic|fap|blowjob|handjob|rape|incest|bdsm|fetish)\b/i,
   /\b(nigger|nigga|faggot|kike|chink|retard|hitler|nazi|swastika)\b/i,
   /\b(kill yourself|kys|suicide|gore|behead)\b/i,
 ];
+
+function getRedis(): Redis {
+  return Redis.fromEnv();
+}
 
 function hashIp(req: VercelRequest): string {
   const fwd = req.headers['x-forwarded-for'];
@@ -63,12 +67,10 @@ function sanitizeJobForPublic(job: BatthakJob, viewerClientId: string) {
   };
 }
 
-async function readState(): Promise<BatthakState> {
+async function readState(redis: Redis): Promise<BatthakState> {
   try {
-    const result = await get(STATE_PATH, { access: 'public', useCache: false });
-    if (result && result.statusCode === 200 && result.stream) {
-      const text = await new Response(result.stream).text();
-      const parsed = JSON.parse(text) as Partial<BatthakState>;
+    const parsed = await redis.get<Partial<BatthakState>>(STATE_KEY);
+    if (parsed) {
       return {
         jobs: Array.isArray(parsed.jobs) ? parsed.jobs : [],
         workerLastSeenAt: typeof parsed.workerLastSeenAt === 'number' ? parsed.workerLastSeenAt : null,
@@ -81,8 +83,7 @@ async function readState(): Promise<BatthakState> {
   return { jobs: [], workerLastSeenAt: null, updatedAt: Date.now() };
 }
 
-async function writeState(state: BatthakState): Promise<void> {
-  // Keep all active jobs + latest MAX_COMPLETED_HISTORY completed/failed jobs
+async function writeState(redis: Redis, state: BatthakState): Promise<void> {
   const active = state.jobs.filter((j) => j.status === 'queued' || j.status === 'drawing');
   const finished = state.jobs
     .filter((j) => j.status === 'done' || j.status === 'failed')
@@ -95,13 +96,7 @@ async function writeState(state: BatthakState): Promise<void> {
     updatedAt: Date.now(),
   };
 
-  await put(STATE_PATH, JSON.stringify(trimmed), {
-    access: 'public',
-    allowOverwrite: true,
-    addRandomSuffix: false,
-    contentType: 'application/json',
-    cacheControlMaxAge: 0,
-  });
+  await redis.set(STATE_KEY, trimmed);
 }
 
 function isAuthorizedWorker(req: VercelRequest): boolean {
@@ -114,22 +109,36 @@ function isAuthorizedWorker(req: VercelRequest): boolean {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
-
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
     return res.status(503).json({
       success: false,
-      error: 'Storage is not configured (missing BLOB_READ_WRITE_TOKEN).',
+      error: 'Upstash Redis is not configured (missing UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN).',
     });
   }
+
+  const redis = getRedis();
 
   try {
     const action = typeof req.query.action === 'string' ? req.query.action : '';
 
+    // GET /api/batthak?action=image&id=<jobId> -> serve stored PNG
+    if (req.method === 'GET' && action === 'image') {
+      const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+      if (!id) return res.status(400).send('Missing id');
+      const b64 = await redis.get<string>(`${IMG_KEY_PREFIX}${id}`);
+      if (!b64) return res.status(404).send('Image not found');
+      const buf = Buffer.from(b64, 'base64');
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.status(200).send(buf);
+    }
+
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+
     // GET /api/batthak -> public queue & completed feed
     if (req.method === 'GET') {
       const clientId = typeof req.query.clientId === 'string' ? req.query.clientId.slice(0, 64) : '';
-      const state = await readState();
+      const state = await readState(redis);
 
       const current = state.jobs.find((j) => j.status === 'drawing') || null;
       const queue = state.jobs
@@ -170,11 +179,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(401).json({ success: false, error: 'Unauthorized worker secret' });
       }
 
-      const state = await readState();
+      const state = await readState(redis);
       state.workerLastSeenAt = Date.now();
 
       if (action === 'heartbeat') {
-        await writeState(state);
+        await writeState(redis, state);
         const current = state.jobs.find((j) => j.status === 'drawing') || null;
         const queued = state.jobs
           .filter((j) => j.status === 'queued')
@@ -199,7 +208,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             activeJob = nextQueued;
           }
         }
-        await writeState(state);
+        await writeState(redis, state);
         const remainingQueued = state.jobs.filter((j) => j.status === 'queued').length;
         return res.status(200).json({
           success: true,
@@ -220,14 +229,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         if (typeof imageBase64 === 'string' && imageBase64.length > 0) {
           const cleanB64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
-          const buf = Buffer.from(cleanB64, 'base64');
-          const blob = await put(`batthak/drawings/${job.id}.png`, buf, {
-            access: 'public',
-            contentType: 'image/png',
-            allowOverwrite: true,
-            addRandomSuffix: false,
-          });
-          job.imageUrl = blob.url;
+          await redis.set(`${IMG_KEY_PREFIX}${job.id}`, cleanB64, { ex: 60 * 60 * 24 * 14 });
+          job.imageUrl = `/api/batthak?action=image&id=${encodeURIComponent(job.id)}`;
         }
 
         job.status = status === 'failed' ? 'failed' : 'done';
@@ -236,7 +239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           job.note = note.trim().slice(0, 200);
         }
 
-        await writeState(state);
+        await writeState(redis, state);
         return res.status(200).json({ success: true, job });
       }
     }
@@ -267,7 +270,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const state = await readState();
+    const state = await readState(redis);
     const activeJobs = state.jobs.filter((j) => j.status === 'queued' || j.status === 'drawing');
 
     if (activeJobs.length >= MAX_ACTIVE_QUEUE) {
@@ -300,7 +303,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     };
 
     state.jobs.push(newJob);
-    await writeState(state);
+    await writeState(redis, state);
 
     const queuedAfter = state.jobs
       .filter((j) => j.status === 'queued')
