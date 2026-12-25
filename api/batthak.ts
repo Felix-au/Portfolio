@@ -36,8 +36,11 @@ const BLOCKED_PATTERNS: RegExp[] = [
   /\b(kill yourself|kys|suicide|gore|behead)\b/i,
 ];
 
-function getRedis(): Redis {
-  return Redis.fromEnv();
+function getRedis(): Redis | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) return null;
+  return new Redis({ url, token });
 }
 
 function hashIp(req: VercelRequest): string {
@@ -109,14 +112,13 @@ function isAuthorizedWorker(req: VercelRequest): boolean {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+  const redis = getRedis();
+  if (!redis) {
     return res.status(503).json({
       success: false,
-      error: 'Upstash Redis is not configured (missing UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN).',
+      error: 'Upstash Redis is not configured (missing KV_REST_API_URL / UPSTASH_REDIS_REST_URL).',
     });
   }
-
-  const redis = getRedis();
 
   try {
     const action = typeof req.query.action === 'string' ? req.query.action : '';
